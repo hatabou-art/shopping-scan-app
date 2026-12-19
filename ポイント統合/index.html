@@ -80,12 +80,48 @@
   .presets button { padding: 8px 12px; font-size: 14px; }
   .empty { text-align: center; color: var(--muted); padding: 20px 0; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* レジで出す */
+  .payBtn { width: 100%; padding: 18px; font-size: 18px; margin-bottom: 16px; border-radius: 14px; }
+  .store { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+  .store .body { flex: 1; min-width: 0; }
+  .store .name { font-weight: 600; }
+  .store button { padding: 8px 10px; font-size: 13px; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .chip { font-size: 11px; padding: 0 6px; border-radius: 6px; color: #fff; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); font-size: 15px; margin: 0; }
+  .check input { width: 20px; height: 20px; }
+  .check .order { margin-left: auto; display: flex; gap: 4px; }
+  .check .order button { padding: 4px 10px; }
+  dialog.full { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #fff; color: #111; }
+  .reg { display: flex; flex-direction: column; height: 100%; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .reg header { display: flex; align-items: center; gap: 8px; }
+  .reg header .t { flex: 1; font-weight: 700; font-size: 17px; }
+  .reg header button { padding: 8px 12px; font-size: 14px; background: #eee; color: #111; }
+  .reg .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; overflow: auto; }
+  .reg .one { text-align: center; }
+  .reg .cname { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; }
+  .reg .cname i { width: 12px; height: 28px; border-radius: 6px; display: inline-block; }
+  .reg .one svg { width: 100%; height: 150px; display: block; margin-top: 14px; }
+  .reg .no { font: 600 20px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 2px; margin-top: 6px; }
+  .reg .progress { color: #666; font-size: 14px; text-align: center; }
+  .reg .list .item { border: 1px solid #ddd; border-radius: 12px; padding: 10px; margin-bottom: 14px; text-align: center; }
+  .reg .list svg { width: 100%; height: 90px; display: block; margin-top: 6px; }
+  .reg .nav { display: flex; gap: 8px; }
+  .reg .nav button { flex: 1; padding: 18px; font-size: 18px; }
+  .reg .nav button.sub { background: #eee; color: #111; border: 0; }
+  .reg .rec { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eee; }
+  .reg .rec span { flex: 1; font-weight: 600; }
+  .reg .rec input { width: 130px; background: #f6f6f6; color: #111; border-color: #ddd; }
+  .reg .warn { color: #c0392b; margin-top: 14px; }
 </style>
 </head>
 <body>
 <main>
   <h1>ポイント統合</h1>
   <p class="lead">各社のポイント残高・有効期限・会員バーコードを 1 か所にまとめます。データはこの端末のブラウザ内だけに保存されます。</p>
+
+  <button class="payBtn" id="payBtn">レジで出す</button>
 
   <section class="card" id="summary">
     <div class="muted">合計（円換算）</div>
@@ -215,6 +251,46 @@
   </div>
 </form></dialog>
 
+<!-- お店を選ぶ -->
+<dialog id="storeDlg"><div class="dlg">
+  <h2>どのお店？</h2>
+  <p class="muted" style="margin-top:0">お店ごとに使うカードを登録しておくと、そのカードだけを 1 画面で続けて出せます。</p>
+  <div id="stores"></div>
+  <div class="row" style="margin-top: 8px;">
+    <button class="grow" id="addStoreBtn">＋ お店を登録</button>
+    <button class="sub grow" data-close>閉じる</button>
+  </div>
+</div></dialog>
+
+<!-- お店の登録・編集 -->
+<dialog id="storeEditDlg"><form class="dlg" id="storeForm" method="dialog">
+  <h2 id="sTitle">お店を登録</h2>
+  <label for="sName">お店の名前</label>
+  <input id="sName" required placeholder="例: ローソン 駅前店" style="width:100%">
+  <label>このお店で出すカード（上から順に表示）</label>
+  <div id="sPrograms"></div>
+  <label for="sNote">メモ（例: 支払いは楽天ペイ）</label>
+  <input id="sNote" style="width:100%">
+  <div class="row" style="margin-top: 18px;">
+    <button type="submit" class="grow">保存</button>
+    <button type="button" class="sub grow" data-close>キャンセル</button>
+  </div>
+  <div class="row" style="margin-top: 8px;">
+    <button type="button" class="danger grow" id="sDelete">このお店を削除</button>
+  </div>
+</form></dialog>
+
+<!-- レジ画面 -->
+<dialog id="regDlg" class="full"><div class="reg">
+  <header>
+    <div class="t" id="rTitle"></div>
+    <button id="rMode">一覧で表示</button>
+    <button id="rClose">閉じる</button>
+  </header>
+  <div class="stage" id="rStage"></div>
+  <div class="nav" id="rNav"></div>
+</div></dialog>
+
 <script>
 "use strict";
 
@@ -240,9 +316,9 @@ let state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.programs)) return s;
+    if (s && Array.isArray(s.programs)) { s.stores ||= []; return s; }
   } catch (_) {}
-  return { programs: [] };
+  return { programs: [], stores: [] };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -566,6 +642,171 @@ function barcodeSVG(no, format) {
   return `<svg viewBox="0 0 ${w} 60" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000" role="img" aria-label="バーコード">${rects}</svg>`;
 }
 
+// ---------- お店 ----------
+// 店のレジはポイント会社ごとに別々のバーコードを読むので、1 つのバーコードにまとめることはできない。
+// 代わりに、その店で出すカードを 1 画面に順番に並べ、アプリを切り替えずに続けて読み取ってもらう。
+const ALL = "__all__";
+const storeById = id => state.stores.find(s => s.id === id);
+const storePrograms = s => s.programIds.map(byId).filter(Boolean);
+
+function renderStores() {
+  const stores = [...state.stores].sort((a, b) => (b.lastUsed || "").localeCompare(a.lastUsed || "") || a.name.localeCompare(b.name, "ja"));
+  const withNo = state.programs.filter(p => p.memberNo);
+  const allRow = `<div class="store" data-id="${ALL}"><div class="body"><div class="name">すべてのカード</div>
+    <div class="muted">会員番号を登録した ${withNo.length} 枚</div></div></div>`;
+  $("stores").innerHTML = stores.map(s => {
+    const ps = storePrograms(s);
+    return `<div class="store" data-id="${s.id}">
+      <div class="body"><div class="name">${esc(s.name)}</div>
+        <div class="chips">${ps.map(p => `<span class="chip" style="background:${esc(p.color)}">${esc(p.name)}</span>`).join("") || '<span class="muted">カード未選択</span>'}</div>
+      </div>
+      <button type="button" class="sub" data-edit="${s.id}">編集</button></div>`;
+  }).join("") + allRow;
+}
+$("payBtn").onclick = () => {
+  if (!state.programs.length) { alert("先に「＋ ポイントを追加」でカードを登録してください。"); return; }
+  renderStores(); $("storeDlg").showModal();
+};
+$("stores").onclick = e => {
+  const ed = e.target.closest("[data-edit]");
+  if (ed) { openStoreEdit(ed.dataset.edit); return; }
+  const row = e.target.closest(".store"); if (!row) return;
+  $("storeDlg").close();
+  openRegister(row.dataset.id);
+};
+$("addStoreBtn").onclick = () => openStoreEdit(null);
+
+let editingStore = null, storeOrder = [];
+function openStoreEdit(id) {
+  editingStore = id;
+  const s = id ? storeById(id) : { name: "", programIds: [], note: "" };
+  $("sTitle").textContent = id ? "お店を編集" : "お店を登録";
+  $("sName").value = s.name;
+  $("sNote").value = s.note || "";
+  // 選択済みを登録順に上へ、残りはその下
+  const chosen = s.programIds.filter(byId);
+  storeOrder = [...chosen, ...state.programs.map(p => p.id).filter(pid => !chosen.includes(pid))];
+  renderStoreChecks(new Set(chosen));
+  $("sDelete").hidden = !id;
+  $("storeEditDlg").showModal();
+}
+function renderStoreChecks(checked) {
+  $("sPrograms").innerHTML = storeOrder.map((pid, i) => {
+    const p = byId(pid);
+    return `<label class="check"><input type="checkbox" value="${pid}" ${checked.has(pid) ? "checked" : ""}>
+      <span class="dot" style="height:20px;width:8px;background:${esc(p.color)}"></span>
+      ${esc(p.name)}${p.memberNo ? "" : ' <span class="muted">（番号未登録）</span>'}
+      <span class="order"><button type="button" class="sub" data-up="${i}" aria-label="上へ">↑</button></span></label>`;
+  }).join("");
+}
+const checkedSet = () => new Set([...$("sPrograms").querySelectorAll("input:checked")].map(i => i.value));
+$("sPrograms").onclick = e => {
+  const up = e.target.closest("[data-up]"); if (!up) return;
+  e.preventDefault();
+  const i = Number(up.dataset.up); if (i === 0) return;
+  const keep = checkedSet();
+  [storeOrder[i - 1], storeOrder[i]] = [storeOrder[i], storeOrder[i - 1]];
+  renderStoreChecks(keep);
+};
+$("storeForm").onsubmit = e => {
+  e.preventDefault();
+  const checked = checkedSet();
+  const data = { name: $("sName").value.trim() || "お店", note: $("sNote").value.trim(), programIds: storeOrder.filter(pid => checked.has(pid)) };
+  if (editingStore) Object.assign(storeById(editingStore), data);
+  else state.stores.push({ id: uid(), ...data });
+  save(); $("storeEditDlg").close(); renderStores();
+};
+$("sDelete").onclick = () => {
+  const s = storeById(editingStore);
+  if (!confirm(`「${s.name}」を削除しますか？`)) return;
+  state.stores = state.stores.filter(x => x.id !== editingStore);
+  save(); $("storeEditDlg").close(); renderStores();
+};
+
+// ---------- レジ画面 ----------
+let reg = null; // { storeId, title, programs, index, mode: "one"|"list"|"record" }
+let wakeLock = null;
+
+function openRegister(storeId) {
+  const s = storeId === ALL ? null : storeById(storeId);
+  const programs = s ? storePrograms(s) : state.programs.filter(p => p.memberNo);
+  if (!programs.length) {
+    alert(s ? "このお店にカードが選ばれていません。「編集」で選んでください。" : "会員番号を登録したカードがありません。");
+    if (s) { renderStores(); $("storeDlg").showModal(); }
+    return;
+  }
+  reg = { storeId, title: s ? s.name : "すべてのカード", note: s?.note || "", programs, index: 0, mode: "one" };
+  if (s) { s.lastUsed = new Date().toISOString(); save(); }
+  $("regDlg").showModal();
+  // 読み取り中に画面が消えないようにする（対応ブラウザのみ）
+  requestWake();
+  drawRegister();
+}
+function requestWake() {
+  navigator.wakeLock?.request("screen").then(l => {
+    wakeLock = l; l.addEventListener("release", () => { if (wakeLock === l) wakeLock = null; });
+  }).catch(() => {});
+}
+function closeRegister() {
+  wakeLock?.release().catch(() => {}); wakeLock = null;
+  reg = null; $("regDlg").close();
+}
+function cardHTML(p, cls) {
+  const svg = p.memberNo ? barcodeSVG(p.memberNo, p.format || "auto") : null;
+  return `<div class="${cls}">
+    <div class="cname"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</div>
+    ${svg ? svg + `<div class="no">${esc(p.memberNo)}</div>`
+          : `<p class="warn">会員番号が未登録です。カード本体を出すか、編集で番号を登録してください。</p>`}
+  </div>`;
+}
+function drawRegister() {
+  const r = reg, n = r.programs.length;
+  $("rTitle").textContent = r.title;
+  $("rMode").hidden = r.mode === "record" || n < 2;
+  $("rMode").textContent = r.mode === "list" ? "1枚ずつ表示" : "一覧で表示";
+  if (r.mode === "record") {
+    $("rStage").innerHTML = `<h2 style="margin:0">付いたポイントを記録</h2>
+      <p class="progress" style="text-align:left;margin:0">レシートを見て入力（空欄は記録しません）</p>
+      <div>${r.programs.map(p => `<div class="rec"><span>${esc(p.name)}</span>
+        <input type="number" inputmode="numeric" min="0" data-pid="${p.id}" placeholder="pt"></div>`).join("")}</div>`;
+    $("rNav").innerHTML = `<button class="sub" id="rSkip">記録しない</button><button id="rSave">記録して閉じる</button>`;
+    $("rSkip").onclick = closeRegister;
+    $("rSave").onclick = () => {
+      for (const inp of $("rStage").querySelectorAll("input[data-pid]")) {
+        const v = Math.floor(Number(inp.value));
+        if (v > 0) { const p = byId(inp.dataset.pid); earn(p, v); p.updated = todayStr(); }
+      }
+      save(); render(); closeRegister();
+    };
+    return;
+  }
+  const note = r.note ? `<p class="progress">${esc(r.note)}</p>` : "";
+  if (r.mode === "list") {
+    $("rStage").innerHTML = `<div class="list" style="align-self:stretch">${r.programs.map(p => cardHTML(p, "item")).join("")}</div>` + note;
+    $("rStage").style.justifyContent = "flex-start";
+    $("rNav").innerHTML = `<button id="rDone">会計が終わった</button>`;
+  } else {
+    const p = r.programs[r.index];
+    $("rStage").style.justifyContent = "center";
+    $("rStage").innerHTML = (n > 1 ? `<div class="progress">${r.index + 1} / ${n} 枚目　バーコードをタップで次へ</div>` : "")
+      + cardHTML(p, "one") + note;
+    const last = r.index === n - 1;
+    $("rNav").innerHTML = (r.index > 0 ? `<button class="sub" id="rPrev">前へ</button>` : "")
+      + (last ? `<button id="rDone">会計が終わった</button>` : `<button id="rNext">次のカード（${esc(r.programs[r.index + 1].name)}）</button>`);
+    $("rStage").querySelector(".one svg")?.addEventListener("click", () => { if (!last) { r.index++; drawRegister(); } });
+  }
+  $("rPrev") && ($("rPrev").onclick = () => { r.index--; drawRegister(); });
+  $("rNext") && ($("rNext").onclick = () => { r.index++; drawRegister(); });
+  $("rDone") && ($("rDone").onclick = () => { r.mode = "record"; drawRegister(); });
+}
+$("rMode").onclick = () => { reg.mode = reg.mode === "list" ? "one" : "list"; drawRegister(); };
+$("rClose").onclick = closeRegister;
+$("regDlg").addEventListener("cancel", e => { e.preventDefault(); closeRegister(); });
+document.addEventListener("visibilitychange", () => {
+  if (reg && document.visibilityState === "visible" && !wakeLock)
+    requestWake();
+});
+
 // ---------- バックアップ ----------
 $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -582,6 +823,7 @@ $("importFile").onchange = async e => {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.programs)) throw new Error("形式が違います");
     if (!confirm(`${data.programs.length}件のポイントを読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+    data.stores ||= [];
     state = data; save(); render();
   } catch (err) { alert("読み込めませんでした: " + err.message); }
   e.target.value = "";
