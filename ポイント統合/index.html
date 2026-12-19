@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ポイント統合</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #fff; --text: #1d2420; --muted: #5f6b64; --line: #dde3de;
+    --accent: #2f6fb3; --bad: #c0392b; --warn: #c77700; --ok: #2e7d4f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141816; --card: #1d2320; --text: #e8ece9; --muted: #9aa69f; --line: #2e3632;
+      --accent: #5b9be0; --bad: #e5675a; --warn: #e0a040; --ok: #5cbf86;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    padding: 12px 14px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  button.sub { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button.danger { background: transparent; color: var(--bad); border: 1px solid var(--line); }
+  button.grow { flex: 1; }
+  input, select {
+    font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--text); min-width: 0;
+  }
+  label { font-size: 13px; color: var(--muted); display: block; margin: 10px 0 4px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .total { font-size: 34px; font-weight: 700; margin: 0; line-height: 1.2; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .stat.alert b { color: var(--bad); }
+
+  .prog { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line);
+    border-radius: 12px; margin-bottom: 8px; cursor: pointer; background: var(--card); }
+  .prog:active { opacity: .7; }
+  .dot { width: 14px; height: 40px; border-radius: 7px; flex: none; }
+  .prog .body { flex: 1; min-width: 0; }
+  .prog .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog .pts { text-align: right; }
+  .prog .pts b { font-size: 18px; display: block; }
+
+  .tag { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .lv-past { color: var(--muted); text-decoration: line-through; }
+  .lv-7 { color: var(--bad); }
+  .lv-30 { color: var(--warn); }
+  .lv-ok { color: var(--ok); }
+
+  .exp { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .exp:last-child { border-bottom: 0; }
+
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(560px, 94vw); background: var(--card); color: var(--text); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg { padding: 18px; max-height: 88vh; overflow: auto; }
+  .lot { display: grid; grid-template-columns: 1fr 1.2fr auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .lot label { margin: 0; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+  .lot button { padding: 8px 10px; }
+  .barcode { background: #fff; border-radius: 12px; padding: 14px; text-align: center; color: #000; }
+  .barcode svg { width: 100%; height: 110px; display: block; }
+  .barcode .no { font: 600 18px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 2px; margin-top: 6px; }
+  .scan video { width: 100%; border-radius: 10px; background: #000; display: block; margin-top: 8px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button { padding: 8px 12px; font-size: 14px; }
+  .empty { text-align: center; color: var(--muted); padding: 20px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ポイント統合</h1>
+  <p class="lead">各社のポイント残高・有効期限・会員バーコードを 1 か所にまとめます。データはこの端末のブラウザ内だけに保存されます。</p>
+
+  <section class="card" id="summary">
+    <div class="muted">合計（円換算）</div>
+    <p class="total num" id="sumYen">0円</p>
+    <div class="stats">
+      <div class="stat"><b class="num" id="sumPrograms">0</b><span>ポイント数</span></div>
+      <div class="stat" id="stat30"><b class="num" id="sum30">0</b><span>30日以内に失効(pt)</span></div>
+      <div class="stat"><b class="num" id="sumLimited">0</b><span>期間限定(pt)</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+      <h2 style="margin:0">ポイント一覧</h2>
+      <select id="sort" aria-label="並び順">
+        <option value="yen">円換算の多い順</option>
+        <option value="expiry">失効が近い順</option>
+        <option value="name">名前順</option>
+      </select>
+    </div>
+    <div id="list"></div>
+    <div class="row" style="margin-top: 8px;">
+      <button class="grow" id="addBtn">＋ ポイントを追加</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>有効期限の近い順</h2>
+    <div id="expiries"></div>
+  </section>
+
+  <section class="card">
+    <h2>バックアップ</h2>
+    <p class="muted" style="margin-top:0">機種変更やブラウザのデータ消去に備えて、ファイルに書き出しておけます。</p>
+    <div class="row">
+      <button class="sub grow" id="exportBtn">書き出し（JSON）</button>
+      <button class="sub grow" id="importBtn">読み込み</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </section>
+</main>
+
+<!-- 追加：プリセット選択 -->
+<dialog id="addDlg"><div class="dlg">
+  <h2>ポイントを追加</h2>
+  <p class="muted">よく使うポイントを選ぶか、「その他」で自由に作れます。</p>
+  <div class="presets" id="presets"></div>
+  <div class="row" style="margin-top: 16px;"><button class="sub grow" data-close>閉じる</button></div>
+</div></dialog>
+
+<!-- 詳細 -->
+<dialog id="viewDlg"><div class="dlg">
+  <div class="row" style="justify-content: space-between;">
+    <h2 id="vName" style="margin:0"></h2>
+    <span class="muted" id="vUpdated"></span>
+  </div>
+  <p class="total num" id="vPts" style="margin-top:8px"></p>
+  <div class="muted" id="vYen"></div>
+
+  <div id="vBarcodeWrap" style="margin-top: 14px;">
+    <div class="barcode"><div id="vBarcode"></div><div class="no" id="vNo"></div></div>
+    <p class="muted" style="margin:6px 0 0">レジでは画面を明るくして読み取ってもらってください。</p>
+  </div>
+
+  <h2 style="margin-top: 16px;">増減を記録</h2>
+  <div class="row">
+    <input type="number" id="vDelta" inputmode="numeric" min="0" placeholder="ポイント数" style="flex:1">
+    <button id="vEarn">貯まった</button>
+    <button class="sub" id="vUse">使った</button>
+  </div>
+  <p class="muted" style="margin:4px 0 0">「使った」は有効期限の近いポイントから順に減らします。</p>
+
+  <h2 style="margin-top: 16px;">内訳</h2>
+  <div id="vLots"></div>
+  <p class="muted" id="vNote"></p>
+
+  <div class="row" style="margin-top: 16px;">
+    <button class="sub grow" id="vEdit">編集</button>
+    <button class="sub grow" data-close>閉じる</button>
+  </div>
+</div></dialog>
+
+<!-- 編集 -->
+<dialog id="editDlg"><form class="dlg" id="editForm" method="dialog">
+  <h2 id="eTitle">ポイントを編集</h2>
+  <label for="eName">名前</label>
+  <input id="eName" required style="width:100%">
+  <div class="grid2">
+    <div>
+      <label for="eRate">1pt あたりの価値（円）</label>
+      <input id="eRate" type="number" step="0.01" min="0" style="width:100%">
+    </div>
+    <div>
+      <label for="eColor">色</label>
+      <input id="eColor" type="color" style="width:100%; height: 46px; padding: 4px;">
+    </div>
+  </div>
+
+  <label for="eNo">会員番号（バーコード表示用・任意）</label>
+  <div class="row">
+    <input id="eNo" inputmode="numeric" autocomplete="off" style="flex:1">
+    <button type="button" class="sub" id="eScan" hidden>カメラで読む</button>
+  </div>
+  <div class="scan" id="eScanWrap" hidden><video id="eVideo" playsinline muted></video>
+    <p class="muted" style="margin:4px 0 0">カードのバーコードを枠いっぱいに映してください。</p></div>
+  <label for="eFormat">バーコードの種類</label>
+  <select id="eFormat" style="width:100%">
+    <option value="auto">自動（13桁なら JAN/EAN-13、それ以外は CODE128）</option>
+    <option value="ean13">JAN / EAN-13</option>
+    <option value="code128">CODE128</option>
+    <option value="none">表示しない</option>
+  </select>
+
+  <label>残高の内訳（有効期限ごとに 1 行）</label>
+  <div id="eLots"></div>
+  <button type="button" class="sub" id="eAddLot" style="width:100%">＋ 行を追加</button>
+
+  <label for="eNote">メモ（交換先・ランク・使える店など）</label>
+  <input id="eNote" style="width:100%">
+
+  <div class="row" style="margin-top: 18px;">
+    <button type="submit" class="grow" id="eSave">保存</button>
+    <button type="button" class="sub grow" data-close>キャンセル</button>
+  </div>
+  <div class="row" style="margin-top: 8px;">
+    <button type="button" class="danger grow" id="eDelete">このポイントを削除</button>
+  </div>
+</form></dialog>
+
+<script>
+"use strict";
+
+// ---------- データ ----------
+const KEY = "point-wallet-v1";
+const PRESETS = [
+  { name: "楽天ポイント", color: "#bf0000", rate: 1 },
+  { name: "Vポイント", color: "#1a3d8f", rate: 1 },
+  { name: "dポイント", color: "#cc0033", rate: 1 },
+  { name: "Pontaポイント", color: "#f39800", rate: 1 },
+  { name: "PayPayポイント", color: "#ff0033", rate: 1 },
+  { name: "WAON POINT", color: "#d6006f", rate: 1 },
+  { name: "nanacoポイント", color: "#f5a200", rate: 1 },
+  { name: "JRE POINT", color: "#2e8b3a", rate: 1 },
+  { name: "Amazonポイント", color: "#232f3e", rate: 1 },
+  { name: "JALマイル", color: "#c8102e", rate: 2, note: "1マイル=2円は特典航空券での目安" },
+  { name: "ANAマイル", color: "#13448f", rate: 2, note: "1マイル=2円は特典航空券での目安" },
+  { name: "その他", color: "#607d8b", rate: 1 },
+];
+
+let state = load();
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.programs)) return s;
+  } catch (_) {}
+  return { programs: [] };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+// ---------- 計算 ----------
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function daysUntil(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.round((new Date(y, m - 1, d) - t) / 86400000);
+}
+const isLive = lot => !lot.expires || daysUntil(lot.expires) >= 0;
+const balance = p => p.lots.filter(isLive).reduce((a, l) => a + (Number(l.pts) || 0), 0);
+const yenOf = p => balance(p) * (Number(p.rate) || 0);
+function nextExpiry(p) {
+  const dated = p.lots.filter(l => l.expires && l.pts > 0 && daysUntil(l.expires) >= 0)
+    .sort((a, b) => a.expires.localeCompare(b.expires));
+  return dated[0] || null;
+}
+function level(days) {
+  if (days < 0) return "lv-past";
+  if (days <= 7) return "lv-7";
+  if (days <= 30) return "lv-30";
+  return "lv-ok";
+}
+function daysLabel(days) {
+  if (days < 0) return "失効済み";
+  if (days === 0) return "今日まで";
+  return `あと${days}日`;
+}
+const fmt = n => Math.round(n).toLocaleString("ja-JP");
+const fmtDate = s => { const [y, m, d] = s.split("-"); return `${y}/${Number(m)}/${Number(d)}`; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// 使ったポイントを、有効期限の近いものから減らす
+function consume(p, n) {
+  const order = p.lots.filter(isLive).sort((a, b) => {
+    if (!a.expires) return 1;
+    if (!b.expires) return -1;
+    return a.expires.localeCompare(b.expires);
+  });
+  for (const lot of order) {
+    if (n <= 0) break;
+    const take = Math.min(lot.pts, n);
+    lot.pts -= take; n -= take;
+  }
+  p.lots = p.lots.filter(l => l.pts > 0 || (!l.expires && !l.limited));
+  if (!p.lots.length) p.lots.push({ id: uid(), pts: 0, expires: "", limited: false });
+  return n; // 足りなかった分
+}
+function earn(p, n) {
+  let base = p.lots.find(l => !l.expires && !l.limited);
+  if (!base) { base = { id: uid(), pts: 0, expires: "", limited: false }; p.lots.push(base); }
+  base.pts += n;
+}
+
+// ---------- 描画 ----------
+const $ = id => document.getElementById(id);
+
+function render() {
+  const ps = state.programs;
+  $("sumYen").textContent = fmt(ps.reduce((a, p) => a + yenOf(p), 0)) + "円";
+  $("sumPrograms").textContent = ps.length;
+  let soon = 0, limited = 0;
+  for (const p of ps) for (const l of p.lots) {
+    if (!isLive(l)) continue;
+    if (l.expires && daysUntil(l.expires) <= 30) soon += l.pts;
+    if (l.limited) limited += l.pts;
+  }
+  $("sum30").textContent = fmt(soon);
+  $("stat30").classList.toggle("alert", soon > 0);
+  $("sumLimited").textContent = fmt(limited);
+
+  // 一覧
+  const sort = $("sort").value;
+  const sorted = [...ps].sort((a, b) => {
+    if (sort === "name") return a.name.localeCompare(b.name, "ja");
+    if (sort === "expiry") {
+      const ea = nextExpiry(a)?.expires || "9999", eb = nextExpiry(b)?.expires || "9999";
+      return ea.localeCompare(eb);
+    }
+    return yenOf(b) - yenOf(a);
+  });
+  $("list").innerHTML = sorted.length ? sorted.map(p => {
+    const ne = nextExpiry(p);
+    const neHtml = ne
+      ? `<span class="${level(daysUntil(ne.expires))}">${fmt(ne.pts)}pt が ${fmtDate(ne.expires)} に失効（${daysLabel(daysUntil(ne.expires))}）</span>`
+      : "有効期限の設定なし";
+    return `<div class="prog" data-id="${p.id}">
+      <div class="dot" style="background:${esc(p.color)}"></div>
+      <div class="body"><div class="name">${esc(p.name)}</div><div class="muted">${neHtml}</div></div>
+      <div class="pts num"><b>${fmt(balance(p))}</b><span class="muted">${fmt(yenOf(p))}円</span></div>
+    </div>`;
+  }).join("") : `<div class="empty">まだありません。「＋ ポイントを追加」から登録してください。</div>`;
+
+  // 期限一覧
+  const rows = [];
+  for (const p of ps) for (const l of p.lots) {
+    if (l.expires && l.pts > 0) rows.push({ p, l, d: daysUntil(l.expires) });
+  }
+  rows.sort((a, b) => a.l.expires.localeCompare(b.l.expires));
+  const shown = rows.filter(r => r.d >= -30); // 失効済みは 30 日前まで表示
+  $("expiries").innerHTML = shown.length ? shown.map(r => `
+    <div class="exp ${level(r.d)}">
+      <span>${fmtDate(r.l.expires)}　${esc(r.p.name)}${r.l.limited ? ' <span class="tag">期間限定</span>' : ""}</span>
+      <span class="num">${fmt(r.l.pts)}pt・${daysLabel(r.d)}</span>
+    </div>`).join("") : `<div class="empty">有効期限の入ったポイントはありません。</div>`;
+}
+
+// ---------- 詳細 ----------
+let currentId = null;
+const byId = id => state.programs.find(p => p.id === id);
+
+function openView(id) {
+  currentId = id;
+  const p = byId(id);
+  $("vName").textContent = p.name;
+  $("vUpdated").textContent = p.updated ? `更新 ${fmtDate(p.updated)}` : "";
+  $("vPts").textContent = fmt(balance(p)) + " pt";
+  $("vYen").textContent = `${fmt(yenOf(p))}円相当（1pt = ${p.rate}円）`;
+  const svg = p.memberNo ? barcodeSVG(p.memberNo, p.format || "auto") : null;
+  $("vBarcodeWrap").hidden = !svg;
+  if (svg) { $("vBarcode").innerHTML = svg; $("vNo").textContent = p.memberNo; }
+  const lots = [...p.lots].sort((a, b) => (a.expires || "9999").localeCompare(b.expires || "9999"));
+  $("vLots").innerHTML = lots.map(l => {
+    const d = l.expires ? daysUntil(l.expires) : null;
+    return `<div class="exp ${d === null ? "" : level(d)}">
+      <span>${l.expires ? fmtDate(l.expires) + " まで" : "有効期限なし／未設定"}${l.limited ? ' <span class="tag">期間限定</span>' : ""}</span>
+      <span class="num">${fmt(l.pts)}pt${d === null ? "" : "・" + daysLabel(d)}</span></div>`;
+  }).join("");
+  $("vNote").textContent = p.note || "";
+  $("vDelta").value = "";
+  if (!$("viewDlg").open) $("viewDlg").showModal();
+}
+
+function touch(p) { p.updated = todayStr(); save(); render(); openView(p.id); }
+
+$("vEarn").onclick = () => {
+  const n = Math.floor(Number($("vDelta").value));
+  if (!(n > 0)) return;
+  const p = byId(currentId); earn(p, n); touch(p);
+};
+$("vUse").onclick = () => {
+  const n = Math.floor(Number($("vDelta").value));
+  if (!(n > 0)) return;
+  const p = byId(currentId);
+  if (n > balance(p) && !confirm(`残高（${fmt(balance(p))}pt）より多いです。残高を 0 にしますか？`)) return;
+  consume(p, n); touch(p);
+};
+$("vEdit").onclick = () => { $("viewDlg").close(); openEdit(currentId); };
+
+// ---------- 追加・編集 ----------
+$("presets").innerHTML = PRESETS.map((p, i) =>
+  `<button type="button" class="sub" data-i="${i}" style="border-left: 6px solid ${p.color}">${p.name}</button>`).join("");
+$("presets").onclick = e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const pr = PRESETS[b.dataset.i];
+  $("addDlg").close();
+  openEdit(null, {
+    name: pr.name === "その他" ? "" : pr.name, color: pr.color, rate: pr.rate, note: pr.note || "",
+  });
+};
+$("addBtn").onclick = () => $("addDlg").showModal();
+
+let editingId = null;
+function openEdit(id, preset) {
+  editingId = id;
+  const p = id ? byId(id) : {
+    name: "", color: "#607d8b", rate: 1, memberNo: "", format: "auto", note: "",
+    lots: [{ id: uid(), pts: 0, expires: "", limited: false }], ...preset,
+  };
+  $("eTitle").textContent = id ? "ポイントを編集" : "ポイントを追加";
+  $("eName").value = p.name;
+  $("eRate").value = p.rate;
+  $("eColor").value = p.color;
+  $("eNo").value = p.memberNo || "";
+  $("eFormat").value = p.format || "auto";
+  $("eNote").value = p.note || "";
+  $("eLots").innerHTML = "";
+  (p.lots.length ? p.lots : [{ pts: 0, expires: "", limited: false }]).forEach(addLotRow);
+  $("eDelete").hidden = !id;
+  $("editDlg").showModal();
+}
+function addLotRow(l = { pts: "", expires: "", limited: false }) {
+  const div = document.createElement("div");
+  div.className = "lot";
+  div.innerHTML = `
+    <input type="number" class="lp" inputmode="numeric" min="0" placeholder="pt" value="${esc(l.pts)}" aria-label="ポイント数">
+    <input type="date" class="le" value="${esc(l.expires)}" aria-label="有効期限">
+    <label><input type="checkbox" class="ll" ${l.limited ? "checked" : ""}>限定</label>
+    <button type="button" class="sub" aria-label="この行を削除">×</button>`;
+  div.querySelector("button").onclick = () => div.remove();
+  $("eLots").appendChild(div);
+}
+$("eAddLot").onclick = () => addLotRow();
+
+$("editForm").onsubmit = e => {
+  e.preventDefault();
+  const lots = [...$("eLots").querySelectorAll(".lot")].map(r => ({
+    id: uid(),
+    pts: Math.max(0, Math.floor(Number(r.querySelector(".lp").value) || 0)),
+    expires: r.querySelector(".le").value,
+    limited: r.querySelector(".ll").checked,
+  })).filter(l => l.pts > 0 || (!l.expires && !l.limited));
+  if (!lots.length) lots.push({ id: uid(), pts: 0, expires: "", limited: false });
+  const data = {
+    name: $("eName").value.trim() || "ポイント",
+    rate: Number($("eRate").value) || 0,
+    color: $("eColor").value,
+    memberNo: $("eNo").value.replace(/\s/g, ""),
+    format: $("eFormat").value,
+    note: $("eNote").value.trim(),
+    lots, updated: todayStr(),
+  };
+  if (editingId) Object.assign(byId(editingId), data);
+  else { data.id = uid(); state.programs.push(data); editingId = data.id; }
+  save(); stopScan(); $("editDlg").close(); render(); openView(editingId);
+};
+$("eDelete").onclick = () => {
+  const p = byId(editingId);
+  if (!confirm(`「${p.name}」を削除しますか？`)) return;
+  state.programs = state.programs.filter(x => x.id !== editingId);
+  save(); stopScan(); $("editDlg").close(); render();
+};
+
+// 閉じるボタン共通
+document.addEventListener("click", e => {
+  if (e.target.matches("[data-close]")) { stopScan(); e.target.closest("dialog").close(); }
+});
+$("editDlg").addEventListener("close", stopScan);
+$("list").onclick = e => { const el = e.target.closest(".prog"); if (el) openView(el.dataset.id); };
+$("sort").onchange = render;
+
+// ---------- カメラでカード番号を読む（BarcodeDetector 対応ブラウザのみ） ----------
+let scanStream = null, scanTimer = null;
+if ("BarcodeDetector" in window) $("eScan").hidden = false;
+$("eScan").onclick = async () => {
+  if (scanStream) { stopScan(); return; }
+  try {
+    const formats = await BarcodeDetector.getSupportedFormats();
+    const det = new BarcodeDetector({ formats: formats.filter(f => ["ean_13", "ean_8", "code_128", "code_39", "itf", "codabar", "qr_code"].includes(f)) });
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const v = $("eVideo");
+    v.srcObject = scanStream; await v.play();
+    $("eScanWrap").hidden = false; $("eScan").textContent = "やめる";
+    scanTimer = setInterval(async () => {
+      const codes = await det.detect(v).catch(() => []);
+      if (!codes.length) return;
+      const c = codes[0];
+      $("eNo").value = c.rawValue;
+      $("eFormat").value = c.format === "ean_13" ? "ean13" : c.format === "code_128" ? "code128" : "auto";
+      if (navigator.vibrate) navigator.vibrate(80);
+      stopScan();
+    }, 250);
+  } catch (err) {
+    stopScan();
+    alert("カメラを使えませんでした: " + err.message + "\n（スマホでは HTTPS で開く必要があります）");
+  }
+};
+function stopScan() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (scanStream) scanStream.getTracks().forEach(t => t.stop());
+  scanStream = null;
+  $("eScanWrap").hidden = true; $("eScan").textContent = "カメラで読む";
+}
+
+// ---------- バーコード (EAN-13 / CODE128) を SVG で描く ----------
+function ean13Valid(s) {
+  if (!/^\d{13}$/.test(s)) return false;
+  const sum = [...s.slice(0, 12)].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
+  return (10 - sum % 10) % 10 === Number(s[12]);
+}
+function ean13Bits(s) {
+  const L = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+  const G = L.map(c => [...c].map(b => b === "0" ? "1" : "0").reverse().join(""));
+  const R = L.map(c => [...c].map(b => b === "0" ? "1" : "0").join(""));
+  const parity = ["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"][s[0]];
+  let bits = "101";
+  for (let i = 1; i <= 6; i++) bits += (parity[i - 1] === "L" ? L : G)[s[i]];
+  bits += "01010";
+  for (let i = 7; i <= 12; i++) bits += R[s[i]];
+  return bits + "101";
+}
+const C128 = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
+function code128Bits(s) {
+  if (!/^[\x20-\x7e]+$/.test(s)) return null;
+  const digits = /^\d+$/.test(s) && s.length >= 4;
+  const codes = [];
+  if (digits) {
+    // 数字は CODE C（2桁ずつ）。奇数桁なら先頭1桁を CODE B で出してから C に切り替える
+    let i = 0;
+    if (s.length % 2) { codes.push(104, s.charCodeAt(0) - 32, 99); i = 1; } else codes.push(105);
+    for (; i < s.length; i += 2) codes.push(Number(s.substr(i, 2)));
+  } else {
+    codes.push(104);
+    for (const ch of s) codes.push(ch.charCodeAt(0) - 32);
+  }
+  const check = codes.reduce((a, c, i) => a + c * (i || 1), 0) % 103;
+  codes.push(check, 106);
+  let bits = "";
+  for (const c of codes) [...C128[c]].forEach((w, i) => bits += (i % 2 ? "0" : "1").repeat(Number(w)));
+  return bits;
+}
+function barcodeSVG(no, format) {
+  let bits = null;
+  if (format === "none") return null;
+  if (format === "ean13" || (format === "auto" && ean13Valid(no))) bits = ean13Valid(no) ? ean13Bits(no) : null;
+  if (!bits && format !== "ean13") bits = code128Bits(no);
+  if (!bits) return `<p style="margin:0;color:#c0392b">この番号はバーコードにできません（EAN-13 はチェック桁まで正しい13桁が必要です）</p>`;
+  const q = 10, w = bits.length + q * 2;
+  let rects = "";
+  for (let i = 0; i < bits.length; i++) {
+    if (bits[i] !== "1") continue;
+    let j = i; while (bits[j + 1] === "1") j++;
+    rects += `<rect x="${i + q}" y="0" width="${j - i + 1}" height="60"/>`;
+    i = j;
+  }
+  return `<svg viewBox="0 0 ${w} 60" preserveAspectRatio="none" shape-rendering="crispEdges" fill="#000" role="img" aria-label="バーコード">${rects}</svg>`;
+}
+
+// ---------- バックアップ ----------
+$("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `points-${todayStr()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.programs)) throw new Error("形式が違います");
+    if (!confirm(`${data.programs.length}件のポイントを読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
+    state = data; save(); render();
+  } catch (err) { alert("読み込めませんでした: " + err.message); }
+  e.target.value = "";
+};
+
+render();
+// 日付が変わったときのために 1 時間ごとに描き直す
+setInterval(render, 3600000);
+</script>
+</body>
+</html>
