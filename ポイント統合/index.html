@@ -2,8 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ポイント統合</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#2f6fb3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ポイント">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root {
     --bg: #f6f7f4; --card: #fff; --text: #1d2420; --muted: #5f6b64; --line: #dde3de;
@@ -20,7 +28,8 @@
     margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
   }
-  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 64px; }
+  main { max-width: 640px; margin: 0 auto;
+    padding: calc(20px + env(safe-area-inset-top)) 16px calc(64px + env(safe-area-inset-bottom)); }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 16px; margin: 0 0 10px; }
   .lead { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
@@ -94,7 +103,7 @@
   .check .order { margin-left: auto; display: flex; gap: 4px; }
   .check .order button { padding: 4px 10px; }
   dialog.full { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #fff; color: #111; }
-  .reg { display: flex; flex-direction: column; height: 100%; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .reg { display: flex; flex-direction: column; height: 100%; padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
   .reg header { display: flex; align-items: center; gap: 8px; }
   .reg header .t { flex: 1; font-weight: 700; font-size: 17px; }
   .reg header button { padding: 8px 12px; font-size: 14px; background: #eee; color: #111; }
@@ -121,6 +130,15 @@
   <h1>ポイント統合</h1>
   <p class="lead">各社のポイント残高・有効期限・会員バーコードを 1 か所にまとめます。データはこの端末のブラウザ内だけに保存されます。</p>
 
+  <section class="card" id="installCard" hidden>
+    <div class="row" style="justify-content: space-between; align-items: flex-start;">
+      <h2 style="margin:0">スマホのアプリにする</h2>
+      <button class="sub" id="installHide" style="padding:4px 10px" aria-label="閉じる">×</button>
+    </div>
+    <p class="muted" id="installText" style="margin:6px 0 0"></p>
+    <button id="installBtn" hidden style="width:100%; margin-top:10px">ホーム画面に追加</button>
+  </section>
+
   <button class="payBtn" id="payBtn">レジで出す</button>
 
   <section class="card" id="summary">
@@ -128,8 +146,8 @@
     <p class="total num" id="sumYen">0円</p>
     <div class="stats">
       <div class="stat"><b class="num" id="sumPrograms">0</b><span>ポイント数</span></div>
-      <div class="stat" id="stat30"><b class="num" id="sum30">0</b><span>30日以内に失効(pt)</span></div>
-      <div class="stat"><b class="num" id="sumLimited">0</b><span>期間限定(pt)</span></div>
+      <div class="stat" id="stat30"><b class="num" id="sum30">0</b><span>30日内に失効</span></div>
+      <div class="stat"><b class="num" id="sumLimited">0</b><span>期間限定</span></div>
     </div>
   </section>
 
@@ -830,6 +848,43 @@ $("importFile").onchange = async e => {
 };
 
 render();
+
+// ---------- スマホアプリ化（PWA） ----------
+// ホーム画面のショートカット「レジで出す」から開いたときは、お店選びから始める
+if (new URLSearchParams(location.search).has("reg")) {
+  history.replaceState(null, "", location.pathname);
+  if (state.programs.length) $("payBtn").click();
+}
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+// ホーム画面への追加を案内する（追加済み・閉じた後は出さない）
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let installEvt = null;
+function showInstall(text, withButton) {
+  if (standalone || localStorage.getItem("install-hidden")) return;
+  $("installText").textContent = text;
+  $("installBtn").hidden = !withButton;
+  $("installCard").hidden = false;
+}
+if (isIOS) showInstall("Safari の共有ボタン（□↑）→「ホーム画面に追加」で、アイコンから全画面で開けるようになります。", false);
+addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); installEvt = e;
+  showInstall("ホーム画面に追加すると、アイコンから全画面で開け、電波がなくても使えます。", true);
+});
+$("installBtn").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice.catch(() => {});
+  installEvt = null; $("installCard").hidden = true;
+};
+addEventListener("appinstalled", () => $("installCard").hidden = true);
+$("installHide").onclick = () => { localStorage.setItem("install-hidden", "1"); $("installCard").hidden = true; };
+
+// ブラウザにデータを消されにくくする（ホーム画面に追加したアプリでは通りやすい）
+navigator.storage?.persist?.().catch(() => {});
+
 // 日付が変わったときのために 1 時間ごとに描き直す
 setInterval(render, 3600000);
 </script>
