@@ -1,7 +1,7 @@
 // オフラインでも開けるようにするサービスワーカー。
 // レジ前で電波が弱くてもすぐ表示できるよう、まずキャッシュを返し、裏で最新版を取って次回に反映する。
-const CACHE = "point-wallet-v1";
-const FILES = ["./", "./index.html", "./manifest.webmanifest",
+const CACHE = "point-wallet-v2";
+const FILES = ["./", "./index.html", "./offers.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

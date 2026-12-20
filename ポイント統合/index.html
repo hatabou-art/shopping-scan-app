@@ -123,6 +123,23 @@
   .reg .rec span { flex: 1; font-weight: 600; }
   .reg .rec input { width: 130px; background: #f6f6f6; color: #111; border-color: #ddd; }
   .reg .warn { color: #c0392b; margin-top: 14px; }
+
+  /* お得な払い方 */
+  .check .rate { width: 76px; padding: 6px 8px; font-size: 14px; }
+  .payrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .payrow span { flex: 1; }
+  .payrow input { width: 90px; padding: 6px 8px; font-size: 14px; }
+  .rank { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .rank h3 { font-size: 15px; margin: 0 0 6px; }
+  .rank ol { margin: 0; padding-left: 1.4em; }
+  .rank li { margin: 4px 0; font-size: 14px; }
+  .rank li b { font-size: 15px; }
+  .rank li.top b { color: var(--ok); }
+  .pr { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; background: var(--muted); color: var(--card); vertical-align: middle; }
+  .offer { display: block; text-decoration: none; color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+  .offer b { display: block; color: var(--accent); margin-top: 2px; }
+  .offer .muted { display: block; }
+  .reg .payhint { background: #eef4fb; color: #174a7c; border-radius: 10px; padding: 8px 12px; text-align: center; font-size: 15px; margin: 0; }
 </style>
 </head>
 <body>
@@ -167,6 +184,18 @@
   </section>
 
   <section class="card">
+    <h2>支払い方法</h2>
+    <p class="muted" style="margin-top:0">クレジットカードやスマホ決済の還元率を入れておくと、お店ごとに一番お得な払い方を出します。</p>
+    <div id="payList"></div>
+    <button id="addPayBtn" style="width:100%; margin-top: 8px;">＋ 支払い方法を追加</button>
+  </section>
+
+  <section class="card" id="offerCard" hidden>
+    <h2>もっとお得にするには <span class="pr">PR</span></h2>
+    <div id="offerList"></div>
+  </section>
+
+  <section class="card">
     <h2>有効期限の近い順</h2>
     <div id="expiries"></div>
   </section>
@@ -180,6 +209,9 @@
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
   </section>
+
+  <p class="muted" id="adNote" hidden>このアプリには広告（アフィリエイトリンク）が含まれます。リンク先で申し込むと、作者に紹介料が支払われることがあります。
+    還元率や特典は変わることがあるので、申し込む前に公式サイトで確認してください。</p>
 </main>
 
 <!-- 追加：プリセット選択 -->
@@ -285,8 +317,12 @@
   <h2 id="sTitle">お店を登録</h2>
   <label for="sName">お店の名前</label>
   <input id="sName" required placeholder="例: ローソン 駅前店" style="width:100%">
-  <label>このお店で出すカード（上から順に表示）</label>
+  <label>このお店で出すカード（上から順に表示）と、見せると付く率（%）</label>
   <div id="sPrograms"></div>
+  <p class="muted" style="margin:4px 0 0">例: 200円で1pt なら 0.5、100円で1pt なら 1。お店のレジ横や公式サイトで確認できます。</p>
+  <label>このお店での支払いの還元率（%・いつもと違うときだけ）</label>
+  <div id="sPays"></div>
+  <div class="rank" id="sRank"></div>
   <label for="sNote">メモ（例: 支払いは楽天ペイ）</label>
   <input id="sNote" style="width:100%">
   <div class="row" style="margin-top: 18px;">
@@ -295,6 +331,31 @@
   </div>
   <div class="row" style="margin-top: 8px;">
     <button type="button" class="danger grow" id="sDelete">このお店を削除</button>
+  </div>
+</form></dialog>
+
+<!-- 支払い方法 -->
+<dialog id="payDlg"><form class="dlg" id="payForm" method="dialog">
+  <h2 id="pTitle">支払い方法を追加</h2>
+  <label for="pName">名前</label>
+  <input id="pName" required list="payNames" placeholder="例: 楽天カード、au PAY、PayPay" style="width:100%">
+  <datalist id="payNames">
+    <option value="現金"><option value="クレジットカード"><option value="楽天ペイ"><option value="PayPay">
+    <option value="d払い"><option value="au PAY"><option value="交通系IC"><option value="iD"><option value="QUICPay">
+  </datalist>
+  <div class="grid2">
+    <div><label for="pRate">還元率（%）</label>
+      <input id="pRate" type="number" step="0.1" min="0" placeholder="例: 1" style="width:100%"></div>
+    <div><label for="pProg">たまるポイント</label>
+      <select id="pProg" style="width:100%"></select></div>
+  </div>
+  <p class="muted">還元率はカード会社・決済会社の公式サイトで確認して入れてください（キャンペーン中は一時的に上がります）。</p>
+  <div class="row" style="margin-top: 18px;">
+    <button type="submit" class="grow">保存</button>
+    <button type="button" class="sub grow" data-close>キャンセル</button>
+  </div>
+  <div class="row" style="margin-top: 8px;">
+    <button type="button" class="danger grow" id="pDelete">この支払い方法を削除</button>
   </div>
 </form></dialog>
 
@@ -309,6 +370,7 @@
   <div class="nav" id="rNav"></div>
 </div></dialog>
 
+<script src="offers.js"></script>
 <script>
 "use strict";
 
@@ -334,9 +396,9 @@ let state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.programs)) { s.stores ||= []; return s; }
+    if (s && Array.isArray(s.programs)) { s.stores ||= []; s.payments ||= []; return s; }
   } catch (_) {}
-  return { programs: [], stores: [] };
+  return { programs: [], stores: [], payments: [] };
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -412,6 +474,8 @@ function render() {
   $("sum30").textContent = fmt(soon);
   $("stat30").classList.toggle("alert", soon > 0);
   $("sumLimited").textContent = fmt(limited);
+  renderPayments();
+  renderOffers();
 
   // 一覧
   const sort = $("sort").value;
@@ -677,6 +741,7 @@ function renderStores() {
     return `<div class="store" data-id="${s.id}">
       <div class="body"><div class="name">${esc(s.name)}</div>
         <div class="chips">${ps.map(p => `<span class="chip" style="background:${esc(p.color)}">${esc(p.name)}</span>`).join("") || '<span class="muted">カード未選択</span>'}</div>
+        ${dealLine(dealOf(s))}
       </div>
       <button type="button" class="sub" data-edit="${s.id}">編集</button></div>`;
   }).join("") + allRow;
@@ -694,17 +759,21 @@ $("stores").onclick = e => {
 };
 $("addStoreBtn").onclick = () => openStoreEdit(null);
 
-let editingStore = null, storeOrder = [];
+let editingStore = null, storeOrder = [], storeRates = {}, storeOv = {};
 function openStoreEdit(id) {
   editingStore = id;
   const s = id ? storeById(id) : { name: "", programIds: [], note: "" };
   $("sTitle").textContent = id ? "お店を編集" : "お店を登録";
   $("sName").value = s.name;
   $("sNote").value = s.note || "";
+  storeRates = { ...(s.rates || {}) };
+  storeOv = { ...(s.payOverrides || {}) };
+  renderStorePays();
   // 選択済みを登録順に上へ、残りはその下
   const chosen = s.programIds.filter(byId);
   storeOrder = [...chosen, ...state.programs.map(p => p.id).filter(pid => !chosen.includes(pid))];
   renderStoreChecks(new Set(chosen));
+  renderRank();
   $("sDelete").hidden = !id;
   $("storeEditDlg").showModal();
 }
@@ -714,7 +783,8 @@ function renderStoreChecks(checked) {
     return `<label class="check"><input type="checkbox" value="${pid}" ${checked.has(pid) ? "checked" : ""}>
       <span class="dot" style="height:20px;width:8px;background:${esc(p.color)}"></span>
       ${esc(p.name)}${p.memberNo ? "" : ' <span class="muted">（番号未登録）</span>'}
-      <span class="order"><button type="button" class="sub" data-up="${i}" aria-label="上へ">↑</button></span></label>`;
+      <span class="order"><input type="number" class="rate" data-rate="${pid}" step="0.1" min="0" inputmode="decimal"
+        placeholder="%" value="${esc(storeRates[pid] ?? "")}" aria-label="${esc(p.name)}を見せると付く率（%）"><button type="button" class="sub" data-up="${i}" aria-label="上へ">↑</button></span></label>`;
   }).join("");
 }
 const checkedSet = () => new Set([...$("sPrograms").querySelectorAll("input:checked")].map(i => i.value));
@@ -726,10 +796,43 @@ $("sPrograms").onclick = e => {
   [storeOrder[i - 1], storeOrder[i]] = [storeOrder[i], storeOrder[i - 1]];
   renderStoreChecks(keep);
 };
+$("sPrograms").addEventListener("input", e => {
+  if (e.target.dataset.rate) storeRates[e.target.dataset.rate] = e.target.value;
+  renderRank();
+});
+$("sPrograms").addEventListener("change", renderRank);
+function renderStorePays() {
+  $("sPays").innerHTML = state.payments.length ? state.payments.map(pm => `
+    <div class="payrow"><span>${esc(pm.name)}</span>
+      <input type="number" step="0.1" min="0" inputmode="decimal" data-ov="${pm.id}" value="${esc(storeOv[pm.id] ?? "")}"
+        placeholder="${esc(pct(pm.rate))}" aria-label="このお店での${esc(pm.name)}の還元率（%）"></div>`).join("")
+    : `<p class="muted" style="margin:0">メイン画面の「支払い方法」に登録すると、ここで払い方を比べられます。</p>`;
+}
+$("sPays").addEventListener("input", e => {
+  if (e.target.dataset.ov) { storeOv[e.target.dataset.ov] = e.target.value; renderRank(); }
+});
+function renderRank() {
+  const ids = storeOrder.filter(pid => checkedSet().has(pid));
+  const d = storeDeal(ids, storeRates, storeOv);
+  const presentPct = d.presentYen * 100;
+  const rows = d.pays.map((x, i) => {
+    const total = (d.presentYen + x.yen) * 100;
+    return `<li class="${i === 0 && x.yen > 0 ? "top" : ""}"><b>${esc(x.pm.name)}　実質 ${pct(total)}</b><br>
+      <span class="muted">見せる ${pct(presentPct)} ＋ 支払い ${pct(x.r)}${x.prog ? `（${esc(x.prog.name)}）` : ""}・1,000円で約${fmt(total * 10)}円分</span></li>`;
+  }).join("");
+  const offers = activeOffers().filter(o => offerMatches(o, ids.map(byId))).slice(0, 2);
+  $("sRank").innerHTML = `<h3>このお店のお得な払い方</h3>`
+    + (rows ? `<ol>${rows}</ol>` : `<p class="muted" style="margin:0">カードを見せるだけで 実質 ${pct(presentPct)}。支払い方法を登録すると比べられます。</p>`)
+    + (offers.length ? `<div style="margin-top:8px">${offers.map(offerHTML).join("")}</div>` : "");
+}
 $("storeForm").onsubmit = e => {
   e.preventDefault();
   const checked = checkedSet();
-  const data = { name: $("sName").value.trim() || "お店", note: $("sNote").value.trim(), programIds: storeOrder.filter(pid => checked.has(pid)) };
+  const programIds = storeOrder.filter(pid => checked.has(pid));
+  const rates = {}, payOverrides = {};
+  for (const pid of programIds) if (storeRates[pid] !== undefined && storeRates[pid] !== "") rates[pid] = Number(storeRates[pid]);
+  for (const [k, v] of Object.entries(storeOv)) if (v !== "" && payById(k)) payOverrides[k] = Number(v);
+  const data = { name: $("sName").value.trim() || "お店", note: $("sNote").value.trim(), programIds, rates, payOverrides };
   if (editingStore) Object.assign(storeById(editingStore), data);
   else state.stores.push({ id: uid(), ...data });
   save(); $("storeEditDlg").close(); renderStores();
@@ -740,6 +843,88 @@ $("sDelete").onclick = () => {
   state.stores = state.stores.filter(x => x.id !== editingStore);
   save(); $("storeEditDlg").close(); renderStores();
 };
+
+// ---------- 支払い方法 ----------
+const payById = id => state.payments.find(x => x.id === id);
+const pct = n => (Math.round((Number(n) || 0) * 100) / 100) + "%";
+
+function renderPayments() {
+  $("payList").innerHTML = state.payments.length ? state.payments.map(pm => {
+    const prog = byId(pm.programId);
+    return `<div class="store" data-pay="${pm.id}"><div class="body"><div class="name">${esc(pm.name)}</div>
+      <div class="muted">還元 ${pct(pm.rate)}・${prog ? esc(prog.name) + "がたまる" : "ポイント以外（1円=1円で計算）"}</div></div></div>`;
+  }).join("") : `<div class="empty">まだありません。</div>`;
+}
+$("payList").onclick = e => { const el = e.target.closest("[data-pay]"); if (el) openPay(el.dataset.pay); };
+$("addPayBtn").onclick = () => openPay(null);
+
+let editingPay = null;
+function openPay(id) {
+  editingPay = id;
+  const pm = id ? payById(id) : { name: "", rate: "", programId: "" };
+  $("pTitle").textContent = id ? "支払い方法を編集" : "支払い方法を追加";
+  $("pName").value = pm.name;
+  $("pRate").value = pm.rate;
+  $("pProg").innerHTML = state.programs.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")
+    + `<option value="">ポイント以外（キャッシュバックなど）</option>`;
+  $("pProg").value = byId(pm.programId) ? pm.programId : (id || !state.programs.length ? "" : state.programs[0].id);
+  $("pDelete").hidden = !id;
+  $("payDlg").showModal();
+}
+$("payForm").onsubmit = e => {
+  e.preventDefault();
+  const data = { name: $("pName").value.trim() || "支払い", rate: Number($("pRate").value) || 0, programId: $("pProg").value };
+  if (editingPay) Object.assign(payById(editingPay), data);
+  else state.payments.push({ id: uid(), ...data });
+  save(); $("payDlg").close(); render();
+};
+$("pDelete").onclick = () => {
+  const pm = payById(editingPay);
+  if (!confirm(`「${pm.name}」を削除しますか？`)) return;
+  state.payments = state.payments.filter(x => x.id !== editingPay);
+  for (const st of state.stores) if (st.payOverrides) delete st.payOverrides[editingPay];
+  save(); $("payDlg").close(); render();
+};
+
+// お店でのお得度: 「カードを見せて付く分」＋「支払いで付く分」を、ポイントの円換算（1pt の価値）で合計する。
+// 値はすべて 1 円の買い物あたりの円（0.015 = 1.5%）。
+function storeDeal(programIds, rates, overrides) {
+  const present = programIds.map(byId).filter(Boolean).map(p => ({ p, r: Number(rates[p.id]) || 0 }));
+  const presentYen = present.reduce((a, x) => a + x.r / 100 * (Number(x.p.rate) || 0), 0);
+  const pays = state.payments.map(pm => {
+    const ov = overrides[pm.id];
+    const r = ov !== undefined && ov !== "" ? Number(ov) || 0 : Number(pm.rate) || 0;
+    const prog = byId(pm.programId);
+    return { pm, r, prog, yen: r / 100 * (prog ? Number(prog.rate) || 0 : 1) };
+  }).sort((a, b) => b.yen - a.yen);
+  return { present, presentYen, pays, best: pays[0] && pays[0].yen > 0 ? pays[0] : null };
+}
+const dealOf = s => storeDeal(s.programIds, s.rates || {}, s.payOverrides || {});
+function dealLine(d) {
+  if (d.best) return `<div class="muted">支払いは ${esc(d.best.pm.name)}・実質 ${pct((d.presentYen + d.best.yen) * 100)}</div>`;
+  if (d.presentYen > 0) return `<div class="muted">見せるだけで 実質 ${pct(d.presentYen * 100)}</div>`;
+  return "";
+}
+
+// ---------- 広告（アフィリエイト） ----------
+// 中身は offers.js に書く。URL が入っているものだけを「PR」付きで表示する。
+const activeOffers = () => (Array.isArray(window.OFFERS) ? window.OFFERS : []).filter(o => /^https:\/\//.test(o.url || ""));
+function offerMatches(o, programs) {
+  if (!o.match || !o.match.length) return true;
+  return programs.some(p => p && o.match.some(k => p.name.includes(k)));
+}
+function offerHTML(o) {
+  const pixel = /^https:\/\//.test(o.pixel || "") ? `<img src="${esc(o.pixel)}" width="1" height="1" alt="" style="border:0">` : "";
+  return `<a class="offer" href="${esc(o.url)}" target="_blank" rel="sponsored noopener">
+    <span class="pr">PR</span><b>${esc(o.title)}</b>${o.text ? `<span class="muted">${esc(o.text)}</span>` : ""}</a>${pixel}`;
+}
+function renderOffers() {
+  const all = activeOffers();
+  $("adNote").hidden = !all.length;
+  const list = all.filter(o => offerMatches(o, state.programs)).slice(0, 3);
+  $("offerCard").hidden = !list.length;
+  $("offerList").innerHTML = list.map(offerHTML).join("");
+}
 
 // ---------- レジ画面 ----------
 let reg = null; // { storeId, title, programs, index, mode: "one"|"list"|"record" }
@@ -753,7 +938,7 @@ function openRegister(storeId) {
     if (s) { renderStores(); $("storeDlg").showModal(); }
     return;
   }
-  reg = { storeId, title: s ? s.name : "すべてのカード", note: s?.note || "", programs, index: 0, mode: "one" };
+  reg = { storeId, title: s ? s.name : "すべてのカード", note: s?.note || "", programs, index: 0, mode: "one", deal: s ? dealOf(s) : null };
   if (s) { s.lastUsed = new Date().toISOString(); save(); }
   $("regDlg").showModal();
   // 読み取り中に画面が消えないようにする（対応ブラウザのみ）
@@ -798,7 +983,9 @@ function drawRegister() {
     };
     return;
   }
-  const note = r.note ? `<p class="progress">${esc(r.note)}</p>` : "";
+  const best = r.deal?.best;
+  const note = (best ? `<p class="payhint">お支払いは <b>${esc(best.pm.name)}</b> がお得（実質 ${pct((r.deal.presentYen + best.yen) * 100)}）</p>` : "")
+    + (r.note ? `<p class="progress">${esc(r.note)}</p>` : "");
   if (r.mode === "list") {
     $("rStage").innerHTML = `<div class="list" style="align-self:stretch">${r.programs.map(p => cardHTML(p, "item")).join("")}</div>` + note;
     $("rStage").style.justifyContent = "flex-start";
@@ -841,7 +1028,7 @@ $("importFile").onchange = async e => {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.programs)) throw new Error("形式が違います");
     if (!confirm(`${data.programs.length}件のポイントを読み込みます。今のデータは置き換わります。よろしいですか？`)) return;
-    data.stores ||= [];
+    data.stores ||= []; data.payments ||= [];
     state = data; save(); render();
   } catch (err) { alert("読み込めませんでした: " + err.message); }
   e.target.value = "";
